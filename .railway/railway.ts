@@ -1,0 +1,40 @@
+import { defineRailway, github, postgres, preserve, project, ref, service } from "railway/iac";
+
+// Секреты (SESSION_SECRET, ENCRYPTION_KEY, TELEGRAM_BOT_TOKEN) и имя бота задаются через
+// `railway variable set`, а здесь помечены preserve(), чтобы значения не попадали в репозиторий.
+export default defineRailway(() => {
+  const db = postgres("postgres");
+
+  const web = service("web", {
+    source: github("perrymaisongg/secret-santa"),
+    build: "npm run build",
+    start: "npm run start",
+    healthcheck: "/api/health",
+    healthcheckTimeout: 120,
+    deploy: { restartPolicyType: "ON_FAILURE", restartPolicyMaxRetries: 5 },
+    env: {
+      DATABASE_URL: ref(db, "DATABASE_URL"),
+      APP_URL: "https://${{RAILWAY_PUBLIC_DOMAIN}}",
+      SESSION_SECRET: preserve(),
+      ENCRYPTION_KEY: preserve(),
+      TELEGRAM_BOT_TOKEN: preserve(),
+      TELEGRAM_BOT_USERNAME: preserve(),
+    },
+  });
+
+  const reminders = service("reminders", {
+    source: github("perrymaisongg/secret-santa"),
+    build: "npx prisma generate",
+    start: "npm run reminders",
+    deploy: { cronSchedule: "0 * * * *", restartPolicyType: "NEVER" },
+    env: {
+      DATABASE_URL: ref(db, "DATABASE_URL"),
+      APP_URL: ref(web, "APP_URL"),
+      TELEGRAM_BOT_TOKEN: ref(web, "TELEGRAM_BOT_TOKEN"),
+    },
+  });
+
+  return project("secret-santa", {
+    resources: [db, web, reminders],
+  });
+});

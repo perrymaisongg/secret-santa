@@ -10,7 +10,7 @@ export default async function LoginPage({ searchParams }: PageProps<"/login">) {
 
   if (await getCurrentUser()) redirect(nextPath);
 
-  const botUsername = process.env.NEXT_PUBLIC_TELEGRAM_BOT_USERNAME;
+  const botUsername = process.env.TELEGRAM_BOT_USERNAME;
   const authUrl = appUrl(`/api/auth/telegram?next=${encodeURIComponent(nextPath)}`);
 
   return (

@@ -32,13 +32,22 @@ npm run typecheck
 
 ## Деплой на Railway
 
-Сервисы в одном проекте:
+Инфраструктура описана в `.railway/railway.ts`: база `postgres`, сервис `web` и cron-сервис `reminders`
+(раз в час рассылает напоминания за 3 дня до обмена). Миграции применяются при старте `web`,
+вебхук бота регистрируется автоматически.
 
-1. **PostgreSQL** — плагин Railway.
-2. **web** — этот репозиторий, конфиг `railway.json`. Переменные: `DATABASE_URL=${{Postgres.DATABASE_URL}}`,
-   `APP_URL`, `SESSION_SECRET`, `ENCRYPTION_KEY`, `TELEGRAM_BOT_TOKEN`, `NEXT_PUBLIC_TELEGRAM_BOT_USERNAME`.
-   Миграции применяются при старте, вебхук бота регистрируется автоматически.
-3. **reminders** — тот же репозиторий, в настройках сервиса указать config path `railway.cron.json`.
-   Переменные те же, кроме `NEXT_PUBLIC_*`. Раз в час рассылает напоминания за 3 дня до обмена.
+```bash
+railway config plan    # посмотреть изменения
+railway config apply   # применить
+```
 
-В @BotFather: `/setdomain` — домен из `APP_URL`, иначе виджет входа не заработает.
+Секреты в файле помечены `preserve()` и задаются отдельно:
+
+```bash
+railway variable set -s web SESSION_SECRET=... ENCRYPTION_KEY=... TELEGRAM_BOT_TOKEN=... TELEGRAM_BOT_USERNAME=...
+```
+
+В @BotFather: `/setdomain` — домен сервиса `web`, иначе виджет входа не заработает.
+
+На Windows SDK не находит `railway.cmd`; перед `railway config ...` нужно указать путь к бинарнику:
+`$env:_ = "$env:APPDATA\npm\node_modules\@railway\cli\bin\railway.exe"`.
