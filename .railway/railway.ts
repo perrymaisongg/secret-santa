@@ -29,7 +29,8 @@ export default defineRailway(() => {
     source: github("perrymaisongg/secret-santa"),
     build: "npx prisma generate",
     start: "npm run reminders",
-    deploy: { cronSchedule: "0 * * * *", restartPolicyType: "NEVER", multiRegionConfig: regions },
+    // 07:00 UTC — 11:00 по Еревану
+    deploy: { cronSchedule: "0 7 * * *", restartPolicyType: "NEVER", multiRegionConfig: regions },
     env: {
       DATABASE_URL: ref(db, "DATABASE_URL"),
       APP_URL: ref(web, "APP_URL"),

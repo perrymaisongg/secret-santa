@@ -7,6 +7,7 @@ import { appUrl } from "../src/lib/urls";
 
 const REMIND_DAYS_BEFORE = 3;
 const DAY_MS = 24 * 60 * 60 * 1000;
+const TIME_ZONE = "Asia/Yerevan";
 
 function daysWord(n: number) {
   const mod10 = n % 10;
@@ -17,8 +18,8 @@ function daysWord(n: number) {
 }
 
 async function main() {
-  const now = new Date();
-  const today = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate());
+  // exchangeDate хранится как полночь UTC календарного дня, поэтому сегодняшнюю дату приводим к тому же виду
+  const today = Date.parse(new Intl.DateTimeFormat("en-CA", { timeZone: TIME_ZONE }).format(new Date()));
 
   const groups = await db.group.findMany({
     where: {
