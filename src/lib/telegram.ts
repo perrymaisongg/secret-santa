@@ -59,7 +59,7 @@ export async function ensureWebhook(): Promise<void> {
     body: JSON.stringify({
       url: new URL("/api/telegram/webhook", base).toString(),
       secret_token: webhookSecret(),
-      allowed_updates: ["message"],
+      allowed_updates: ["message", "callback_query"],
     }),
   });
   if (!res.ok) console.error("Telegram setWebhook failed", res.status, await res.text());
@@ -71,31 +71,57 @@ export function escapeHtml(text: string): string {
 
 export type SendResult = "sent" | "blocked" | "failed";
 
+export type TelegramButton = { text: string; url: string } | { text: string; callbackData: string };
+
+async function callTelegram(method: string, body: object): Promise<Response | null> {
+  const token = process.env.TELEGRAM_BOT_TOKEN;
+  if (!token) return null;
+  return fetch(`https://api.telegram.org/bot${token}/${method}`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify(body),
+  }).catch(() => null);
+}
+
+export function inlineKeyboard(buttons: TelegramButton | TelegramButton[] | undefined) {
+  const rows = [buttons ?? []]
+    .flat()
+    // Telegram не принимает localhost в кнопках-ссылках
+    .filter((b) => !("url" in b) || b.url.startsWith("https://"))
+    .map((b) => ["url" in b ? { text: b.text, url: b.url } : { text: b.text, callback_data: b.callbackData }]);
+  return rows.length > 0 ? { inline_keyboard: rows } : undefined;
+}
+
 export async function sendTelegramMessage(
   chatId: bigint | number,
   html: string,
-  button?: { text: string; url: string },
+  buttons?: TelegramButton | TelegramButton[],
 ): Promise<SendResult> {
-  const token = process.env.TELEGRAM_BOT_TOKEN;
-  if (!token) return "failed";
-
-  // Telegram не принимает localhost в кнопках-ссылках
-  const canUseButton = button && button.url.startsWith("https://");
-  const res = await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
-    method: "POST",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify({
-      chat_id: chatId.toString(),
-      text: html,
-      parse_mode: "HTML",
-      link_preview_options: { is_disabled: true },
-      reply_markup: canUseButton
-        ? { inline_keyboard: [[{ text: button.text, url: button.url }]] }
-        : undefined,
-    }),
-  }).catch(() => null);
+  const res = await callTelegram("sendMessage", {
+    chat_id: chatId.toString(),
+    text: html,
+    parse_mode: "HTML",
+    link_preview_options: { is_disabled: true },
+    reply_markup: inlineKeyboard(buttons),
+  });
 
   if (!res) return "failed";
   if (res.ok) return "sent";
   return res.status === 403 ? "blocked" : "failed";
+}
+
+export async function answerCallbackQuery(callbackQueryId: string, text: string): Promise<void> {
+  await callTelegram("answerCallbackQuery", { callback_query_id: callbackQueryId, text });
+}
+
+export async function editMessageButtons(
+  chatId: number,
+  messageId: number,
+  buttons: TelegramButton | TelegramButton[] | undefined,
+): Promise<void> {
+  await callTelegram("editMessageReplyMarkup", {
+    chat_id: chatId,
+    message_id: messageId,
+    reply_markup: inlineKeyboard(buttons) ?? { inline_keyboard: [] },
+  });
 }

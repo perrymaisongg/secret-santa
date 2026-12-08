@@ -27,6 +27,16 @@ export async function findAssignment(groupId: string, userId: string, side: Chat
     : findAssignmentAsReceiver(groupId, userId);
 }
 
+export const GIFT_READY_CALLBACK_PREFIX = "gift_ready:";
+
+export async function setGiftReady(groupId: string, userId: string, ready: boolean): Promise<boolean> {
+  const { count } = await db.assignment.updateMany({
+    where: { groupId, giverUserId: userId, group: { status: "DRAWN" } },
+    data: { giftReadyAt: ready ? new Date() : null },
+  });
+  return count > 0;
+}
+
 export function receiverIdOf(assignment: { receiverEnc: string }): string {
   return decrypt(assignment.receiverEnc);
 }

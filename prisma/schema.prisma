@@ -30,23 +30,24 @@ enum GroupStatus {
 }
 
 model Group {
-  id               String      @id @default(cuid())
-  name             String
-  description      String?
-  ownerId          String
-  owner            User        @relation(fields: [ownerId], references: [id])
-  budget           Int?
-  currency         String      @default("RUB")
-  exchangeDate     DateTime?
-  inviteCode       String      @unique
-  status           GroupStatus @default(OPEN)
-  avoidMutualPairs Boolean     @default(true)
-  revealEnabled    Boolean     @default(true)
-  drawnAt          DateTime?
-  revealedAt       DateTime?
-  reminderSentAt   DateTime?
-  createdAt        DateTime    @default(now())
-  updatedAt        DateTime    @updatedAt
+  id                  String      @id @default(cuid())
+  name                String
+  description         String?
+  ownerId             String
+  owner               User        @relation(fields: [ownerId], references: [id])
+  budget              Int?
+  currency            String      @default("RUB")
+  exchangeDate        DateTime?
+  inviteCode          String      @unique
+  status              GroupStatus @default(OPEN)
+  avoidMutualPairs    Boolean     @default(true)
+  revealEnabled       Boolean     @default(true)
+  drawnAt             DateTime?
+  revealedAt          DateTime?
+  reminderSentAt      DateTime?
+  finalReminderSentAt DateTime?
+  createdAt           DateTime    @default(now())
+  updatedAt           DateTime    @updatedAt
 
   memberships   Membership[]
   exclusionSets ExclusionSet[]
@@ -88,13 +89,14 @@ model ExclusionSetMember {
 /// Получатель хранится только в зашифрованном виде; receiverHash (HMAC) нужен,
 /// чтобы подопечный мог найти свою пару, не раскрывая дарителя в базе.
 model Assignment {
-  id            String    @id @default(cuid())
-  groupId       String
-  group         Group     @relation(fields: [groupId], references: [id], onDelete: Cascade)
-  giverUserId   String
-  receiverEnc   String
-  receiverHash  String
-  createdAt     DateTime  @default(now())
+  id           String    @id @default(cuid())
+  groupId      String
+  group        Group     @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  giverUserId  String
+  receiverEnc  String
+  receiverHash String
+  giftReadyAt  DateTime?
+  createdAt    DateTime  @default(now())
 
   messages Message[]
 

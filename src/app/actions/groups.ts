@@ -4,7 +4,7 @@ import { randomBytes } from "node:crypto";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
-import { receiverHash } from "@/lib/assignments";
+import { receiverHash, setGiftReady } from "@/lib/assignments";
 import { encrypt } from "@/lib/crypto";
 import { db } from "@/lib/db";
 import { draw, type DrawFailure } from "@/lib/draw";
@@ -100,7 +100,7 @@ export async function updateGroup(
       // После жеребьёвки правило уже применено, менять его бессмысленно
       ...(group.status === "OPEN" ? { avoidMutualPairs } : {}),
       ...(exchangeDate && group.exchangeDate?.toISOString().slice(0, 10) !== exchangeDate
-        ? { reminderSentAt: null }
+        ? { reminderSentAt: null, finalReminderSentAt: null }
         : {}),
     },
   });
@@ -268,7 +268,7 @@ export async function cancelDraw(groupId: string): Promise<void> {
     db.assignment.deleteMany({ where: { groupId } }),
     db.group.update({
       where: { id: groupId },
-      data: { status: "OPEN", drawnAt: null, reminderSentAt: null },
+      data: { status: "OPEN", drawnAt: null, reminderSentAt: null, finalReminderSentAt: null },
     }),
   ]);
 
@@ -295,5 +295,11 @@ export async function revealSantas(groupId: string): Promise<void> {
     `В группе «${escapeHtml(group.name)}» раскрыли Тайных Сант. Узнайте, кто дарил вам подарок.`,
     { text: "Посмотреть", url: appUrl(`/g/${groupId}`) },
   );
+  refreshGroup(groupId);
+}
+
+export async function markGiftReady(groupId: string, ready: boolean): Promise<void> {
+  const user = await requireUserForAction();
+  await setGiftReady(groupId, user.id, ready);
   refreshGroup(groupId);
 }

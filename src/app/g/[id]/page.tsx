@@ -1,9 +1,9 @@
 import Link from "next/link";
-import { leaveGroup, revealSantas, runDraw } from "@/app/actions/groups";
+import { leaveGroup, markGiftReady, revealSantas, runDraw } from "@/app/actions/groups";
 import { ActionForm, ConfirmButton } from "@/components/action-form";
 import { Avatar } from "@/components/avatar";
 import { CopyButton } from "@/components/copy-button";
-import { ChatIcon } from "@/components/icons";
+import { ChatIcon, GiftIcon } from "@/components/icons";
 import { WishlistView } from "@/components/wishlist-view";
 import {
   findAssignmentAsGiver,
@@ -47,7 +47,12 @@ export default async function GroupPage({ params }: PageProps<"/g/[id]">) {
         </>
       ) : (
         <>
-          <RecipientCard groupId={id} userId={user.id} currency={group.currency} />
+          <RecipientCard
+            groupId={id}
+            userId={user.id}
+            currency={group.currency}
+            canMarkReady={group.status === "DRAWN"}
+          />
           <SantaCard groupId={id} userId={user.id} revealed={group.status === "REVEALED"} />
           {isOwner && group.status === "DRAWN" && group.revealEnabled && (
             <div className="card flex flex-wrap items-center justify-between gap-3">
@@ -144,7 +149,17 @@ function ChatLink({ href, label, unread }: { href: string; label: string; unread
   );
 }
 
-async function RecipientCard({ groupId, userId, currency }: { groupId: string; userId: string; currency: string }) {
+async function RecipientCard({
+  groupId,
+  userId,
+  currency,
+  canMarkReady,
+}: {
+  groupId: string;
+  userId: string;
+  currency: string;
+  canMarkReady: boolean;
+}) {
   const assignment = await findAssignmentAsGiver(groupId, userId);
   if (!assignment) return null;
 
@@ -175,8 +190,30 @@ async function RecipientCard({ groupId, userId, currency }: { groupId: string; u
           empty="Вишлист пока пуст. Можно спросить в чате, что подарить."
         />
       </div>
-      <ChatLink href={`/g/${groupId}/chat/recipient`} label="Написать подопечному" unread={unread} />
+      <div className="flex flex-wrap items-center gap-3">
+        <ChatLink href={`/g/${groupId}/chat/recipient`} label="Написать подопечному" unread={unread} />
+        {canMarkReady && <GiftReadyToggle groupId={groupId} ready={assignment.giftReadyAt !== null} />}
+      </div>
     </section>
+  );
+}
+
+function GiftReadyToggle({ groupId, ready }: { groupId: string; ready: boolean }) {
+  if (!ready) {
+    return (
+      <form action={markGiftReady.bind(null, groupId, true)}>
+        <button className="btn-secondary">
+          <GiftIcon className="size-4" />
+          Подарок готов
+        </button>
+      </form>
+    );
+  }
+  return (
+    <form action={markGiftReady.bind(null, groupId, false)} className="flex items-center gap-2 text-sm">
+      <span className="font-medium text-pine">✓ Подарок готов, напоминаний не будет</span>
+      <button className="text-muted hover:text-accent">Отменить</button>
+    </form>
   );
 }
 

@@ -1,7 +1,8 @@
 import { timingSafeEqual } from "node:crypto";
 import { NextResponse, type NextRequest } from "next/server";
+import { GIFT_READY_CALLBACK_PREFIX, setGiftReady } from "@/lib/assignments";
 import { db } from "@/lib/db";
-import { sendTelegramMessage, webhookSecret } from "@/lib/telegram";
+import { answerCallbackQuery, editMessageButtons, sendTelegramMessage, webhookSecret } from "@/lib/telegram";
 import { appUrl } from "@/lib/urls";
 
 type Update = {
@@ -9,6 +10,12 @@ type Update = {
     chat: { id: number; type: string };
     from?: { id: number };
     text?: string;
+  };
+  callback_query?: {
+    id: string;
+    from: { id: number };
+    data?: string;
+    message?: { message_id: number; chat: { id: number } };
   };
 };
 
@@ -19,10 +26,36 @@ function authorized(request: NextRequest) {
   return timingSafeEqual(Buffer.from(actual), Buffer.from(expected));
 }
 
+async function handleCallback(query: NonNullable<Update["callback_query"]>) {
+  if (!query.data?.startsWith(GIFT_READY_CALLBACK_PREFIX)) {
+    await answerCallbackQuery(query.id, "Эта кнопка больше не работает");
+    return;
+  }
+
+  const groupId = query.data.slice(GIFT_READY_CALLBACK_PREFIX.length);
+  const user = await db.user.findUnique({ where: { telegramId: BigInt(query.from.id) } });
+  const updated = user ? await setGiftReady(groupId, user.id, true) : false;
+  await answerCallbackQuery(
+    query.id,
+    updated ? "Отлично! Больше не напомню." : "Не получилось: жеребьёвку отменили или обмен уже прошёл.",
+  );
+  if (updated && query.message) {
+    await editMessageButtons(query.message.chat.id, query.message.message_id, {
+      text: "✓ Подарок готов · открыть группу",
+      url: appUrl(`/g/${groupId}`),
+    });
+  }
+}
+
 export async function POST(request: NextRequest) {
   if (!authorized(request)) return new NextResponse(null, { status: 401 });
 
   const update = (await request.json()) as Update;
+  if (update.callback_query) {
+    await handleCallback(update.callback_query);
+    return NextResponse.json({ ok: true });
+  }
+
   const message = update.message;
   if (!message?.from || message.chat.type !== "private") return NextResponse.json({ ok: true });
 
