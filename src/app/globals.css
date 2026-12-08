@@ -1,0 +1,71 @@
+@import "tailwindcss";
+
+:root {
+  --background: #fbf7f2;
+  --foreground: #1f1b16;
+  --card: #ffffff;
+  --muted: #6b6259;
+  --border: #e8dfd4;
+  --accent: #b42318;
+  --accent-soft: #fde8e6;
+  --pine: #1f6f50;
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-muted: var(--muted);
+  --color-border: var(--border);
+  --color-accent: var(--accent);
+  --color-accent-soft: var(--accent-soft);
+  --color-pine: var(--pine);
+  --font-sans: var(--font-geist-sans);
+  --font-mono: var(--font-geist-mono);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --background: #14110f;
+    --foreground: #f1ebe4;
+    --card: #1e1a17;
+    --muted: #a59a8e;
+    --border: #332c26;
+    --accent: #f05d4f;
+    --accent-soft: #3a1d1a;
+    --pine: #4fb38a;
+  }
+}
+
+body {
+  background: var(--background);
+  color: var(--foreground);
+}
+
+@utility card {
+  @apply rounded-2xl border border-border bg-card p-5 shadow-sm;
+}
+
+@utility btn {
+  @apply inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-medium transition disabled:cursor-not-allowed disabled:opacity-50;
+}
+
+@utility btn-primary {
+  @apply btn bg-accent text-white hover:brightness-110;
+}
+
+@utility btn-secondary {
+  @apply btn border border-border bg-card hover:bg-background;
+}
+
+@utility btn-danger {
+  @apply btn border border-accent/40 text-accent hover:bg-accent-soft;
+}
+
+@utility input {
+  @apply w-full rounded-xl border border-border bg-card px-3 py-2.5 text-sm outline-none focus:border-accent focus:ring-2 focus:ring-accent/20;
+}
+
+@utility label {
+  @apply mb-1.5 block text-sm font-medium;
+}

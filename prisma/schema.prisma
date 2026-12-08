@@ -1,0 +1,127 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model User {
+  id         String   @id @default(cuid())
+  telegramId BigInt   @unique
+  firstName  String
+  lastName   String?
+  username   String?
+  photoUrl   String?
+  /// Пользователь разрешил боту писать ему (или нажал /start у бота)
+  canNotify  Boolean  @default(false)
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  ownedGroups Group[]
+  memberships Membership[]
+}
+
+enum GroupStatus {
+  OPEN
+  DRAWN
+  REVEALED
+}
+
+model Group {
+  id               String      @id @default(cuid())
+  name             String
+  description      String?
+  ownerId          String
+  owner            User        @relation(fields: [ownerId], references: [id])
+  budget           Int?
+  currency         String      @default("RUB")
+  exchangeDate     DateTime?
+  inviteCode       String      @unique
+  status           GroupStatus @default(OPEN)
+  avoidMutualPairs Boolean     @default(true)
+  revealEnabled    Boolean     @default(true)
+  drawnAt          DateTime?
+  revealedAt       DateTime?
+  reminderSentAt   DateTime?
+  createdAt        DateTime    @default(now())
+  updatedAt        DateTime    @updatedAt
+
+  memberships   Membership[]
+  exclusionSets ExclusionSet[]
+  assignments   Assignment[]
+}
+
+model Membership {
+  id       String   @id @default(cuid())
+  groupId  String
+  group    Group    @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  userId   String
+  user     User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  joinedAt DateTime @default(now())
+
+  wishlist   WishlistItem[]
+  exclusions ExclusionSetMember[]
+
+  @@unique([groupId, userId])
+}
+
+/// Набор участников, которые не могут выпасть друг другу (пара, семья)
+model ExclusionSet {
+  id      String               @id @default(cuid())
+  groupId String
+  group   Group                @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  name    String?
+  members ExclusionSetMember[]
+}
+
+model ExclusionSetMember {
+  setId        String
+  set          ExclusionSet @relation(fields: [setId], references: [id], onDelete: Cascade)
+  membershipId String
+  membership   Membership   @relation(fields: [membershipId], references: [id], onDelete: Cascade)
+
+  @@id([setId, membershipId])
+}
+
+/// Получатель хранится только в зашифрованном виде; receiverHash (HMAC) нужен,
+/// чтобы подопечный мог найти свою пару, не раскрывая дарителя в базе.
+model Assignment {
+  id            String    @id @default(cuid())
+  groupId       String
+  group         Group     @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  giverUserId   String
+  receiverEnc   String
+  receiverHash  String
+  createdAt     DateTime  @default(now())
+
+  messages Message[]
+
+  @@unique([groupId, giverUserId])
+  @@unique([groupId, receiverHash])
+}
+
+model Message {
+  id           String     @id @default(cuid())
+  assignmentId String
+  assignment   Assignment @relation(fields: [assignmentId], references: [id], onDelete: Cascade)
+  fromSanta    Boolean
+  textEnc      String
+  createdAt    DateTime   @default(now())
+  readAt       DateTime?
+
+  @@index([assignmentId, createdAt])
+}
+
+model WishlistItem {
+  id           String     @id @default(cuid())
+  membershipId String
+  membership   Membership @relation(fields: [membershipId], references: [id], onDelete: Cascade)
+  title        String
+  url          String?
+  price        Int?
+  note         String?
+  position     Int        @default(0)
+  createdAt    DateTime   @default(now())
+}
